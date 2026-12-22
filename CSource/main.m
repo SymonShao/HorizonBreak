@@ -31,7 +31,7 @@ static NSString *stamp(double t){
 -(void)applicationDidFinishLaunching:(NSNotification*)note {
     NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
     [d registerDefaults:@{@"work":@45,@"rest":@3,@"detect":@YES}];
-    work=[d doubleForKey:@"work"]*60; rest=[d doubleForKey:@"rest"]*60; detect=[d boolForKey:@"detect"];
+    work=fmin(240,fmax(5,[d doubleForKey:@"work"]))*60; rest=fmin(240,fmax(1,[d doubleForKey:@"rest"]))*60; detect=[d boolForKey:@"detect"];
     NSNotificationCenter *nc=NSWorkspace.sharedWorkspace.notificationCenter;
     [self watch:nc off:NSWorkspaceWillSleepNotification on:NSWorkspaceDidWakeNotification bit:1];
     [self watch:nc off:NSWorkspaceScreensDidSleepNotification on:NSWorkspaceScreensDidWakeNotification bit:2];
@@ -102,7 +102,7 @@ static NSString *stamp(double t){
     double delay=advance(&clockState,now(),idle,work,rest,detect,visible);
     if(delay==0){[self start];return;}
     double left=work-clockState.elapsed;
-    if(before>10 && left<=10){
+    if((before>5 && left<=5) || (before>3 && left<=3) || (before>1 && left<=1)){
         NSTask *player=[NSTask new];
         player.executableURL=[NSURL fileURLWithPath:@"/usr/bin/afplay"];
         player.arguments=@[@"-v",@"0.12",@"/System/Library/Sounds/Tink.aiff"];
@@ -152,7 +152,7 @@ static NSString *stamp(double t){
     [self tick]; if(child)return;
     editing=YES; [timer invalidate]; [NSApp activateIgnoringOtherApps:YES];
     NSAlert *a=[NSAlert new]; a.messageText=@"远眺 C · 休息设置";
-    a.informativeText=@"每项可填 0.1 到 240 分钟。保存后重新计时。";
+    a.informativeText=@"工作 5–240 分钟，休息 1–240 分钟。保存后重新计时。";
     NSView *box=[[NSView alloc]initWithFrame:NSMakeRect(0,0,340,116)];
     NSTextField* (^field)(NSString*,double,int)=^(NSString *name,double value,int y){
         NSTextField *l=[NSTextField labelWithString:name]; l.frame=NSMakeRect(0,y,175,22);
@@ -166,13 +166,13 @@ static NSString *stamp(double t){
     while([a runModal]==NSAlertFirstButtonReturn){
         NSScanner *sx=[NSScanner scannerWithString:x.stringValue],*sy=[NSScanner scannerWithString:y.stringValue];
         double u,v;
-        if([sx scanDouble:&u]&&sx.isAtEnd&&[sy scanDouble:&v]&&sy.isAtEnd&&u>=.1&&u<=240&&v>=.1&&v<=240){
+        if([sx scanDouble:&u]&&sx.isAtEnd&&[sy scanDouble:&v]&&sy.isAtEnd&&u>=5&&u<=240&&v>=1&&v<=240){
             work=u*60; rest=v*60; detect=check.state==NSControlStateValueOn;
             NSUserDefaults *d=NSUserDefaults.standardUserDefaults;
             [d setDouble:u forKey:@"work"]; [d setDouble:v forKey:@"rest"]; [d setBool:detect forKey:@"detect"];
             clockState.elapsed=0; [self menu]; break;
         }
-        a.informativeText=@"请输入 0.1 到 240 之间的数字，例如 1.5。";
+        a.informativeText=@"请检查时长。工作 5–240 分钟，休息 1–240 分钟。";
     }
     editing=NO; clockState.last=now(); [self tick];
 }

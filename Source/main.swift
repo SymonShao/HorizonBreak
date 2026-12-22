@@ -91,8 +91,8 @@ class Controller:NSObject, NSApplicationDelegate, NSWindowDelegate {
     var panel:NSWindow!
     let prefs = UserDefaults.standard
     lazy var item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
-    var work:Double { prefs.double(forKey:"work")*60 }
-    var rest:Double { prefs.double(forKey:"rest")*60 }
+    var work:Double { min(240,max(5,prefs.double(forKey:"work")))*60 }
+    var rest:Double { min(240,max(1,prefs.double(forKey:"rest")))*60 }
     var detect:Bool { prefs.bool(forKey:"detect") }
     var session = Session()
     var paused = false, editing = false
@@ -226,7 +226,7 @@ class Controller:NSObject, NSApplicationDelegate, NSWindowDelegate {
         let before = work-session.elapsed
         if !paused && session.advance(dt,idle:idle,limit:work,rest:rest,detect:detect) { start(); return }
         let left = work-session.elapsed
-        if before > 10 && left <= 10 { playCue("Tink",volume:"0.12") }
+        if (before > 5 && left <= 5) || (before > 3 && left <= 3) || (before > 1 && left <= 1) { playCue("Tink",volume:"0.12") }
         let visible = panel?.occlusionState.contains(.visible) == true
         if visible {
             let value = stamp(left)
@@ -313,7 +313,7 @@ class Controller:NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps:true)
         let alert = NSAlert()
         alert.messageText = "远眺 · 休息设置"
-        alert.informativeText = "每项可填 0.1 到 240 分钟。保存后重新计时。"
+        alert.informativeText = "工作 5–240 分钟，休息 1–240 分钟。保存后重新计时。"
         let box = NSView(frame:NSRect(x:0,y:0,width:340,height:116))
         func field(_ name:String,_ value:Double,_ y:CGFloat)->NSTextField {
             let l = NSTextField(labelWithString:name)
@@ -331,8 +331,8 @@ class Controller:NSObject, NSApplicationDelegate, NSWindowDelegate {
         alert.window.initialFirstResponder = a
         while alert.runModal() == .alertFirstButtonReturn {
             guard let x = Double(a.stringValue),let y = Double(b.stringValue),
-                  (0.1...240).contains(x),(0.1...240).contains(y) else {
-                alert.informativeText = "请输入 0.1 到 240 之间的数字，例如 1.5。"; continue
+                  (5...240).contains(x),(1...240).contains(y) else {
+                alert.informativeText = "请检查时长。工作 5–240 分钟，休息 1–240 分钟。"; continue
             }
             prefs.set(x,forKey:"work"); prefs.set(y,forKey:"rest")
             prefs.set(check.state == .on,forKey:"detect")
