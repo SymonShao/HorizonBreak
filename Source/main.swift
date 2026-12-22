@@ -1,5 +1,13 @@
 import Cocoa
 
+// Keep audio resources out of the long-lived timer process.
+func playCue(_ name:String, volume:String) {
+    let player = Process()
+    player.executableURL = URL(fileURLWithPath:"/usr/bin/afplay")
+    player.arguments = ["-v",volume,"/System/Library/Sounds/\(name).aiff"]
+    try? player.run()
+}
+
 func color(_ rgb:Int)->NSColor {
     NSColor(srgbRed: CGFloat(rgb >> 16)/255, green:CGFloat((rgb >> 8)&255)/255, blue:CGFloat(rgb&255)/255, alpha:1)
 }
@@ -194,7 +202,13 @@ class Controller:NSObject, NSApplicationDelegate, NSWindowDelegate {
         last = t
         guard blocked.isEmpty && !editing else { return }
         if let end {
-            if t >= end { finish(); return }
+            if t >= end {
+                // Only the renderer reaches this branch on natural completion.
+                // Esc and cancellation go straight to finish().
+                if renderer { playCue("Glass",volume:"0.35") }
+                finish()
+                return
+            }
             if renderer {
                 let remaining = end-t
                 let value = stamp(remaining)
@@ -209,8 +223,10 @@ class Controller:NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         let idle = detect && !paused ? CGEventSource.secondsSinceLastEventType(.combinedSessionState,eventType:unsafeBitCast(UInt32.max, to:CGEventType.self)) : 0
+        let before = work-session.elapsed
         if !paused && session.advance(dt,idle:idle,limit:work,rest:rest,detect:detect) { start(); return }
         let left = work-session.elapsed
+        if before > 10 && left <= 10 { playCue("Tink",volume:"0.12") }
         let visible = panel?.occlusionState.contains(.visible) == true
         if visible {
             let value = stamp(left)

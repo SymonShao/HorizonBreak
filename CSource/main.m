@@ -98,9 +98,16 @@ static NSString *stamp(double t){
     if(blocked||child||editing)return;
     BOOL visible=(panel.occlusionState&NSWindowOcclusionStateVisible)!=0;
     double idle=detect&&!clockState.paused?CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateCombinedSessionState,kCGAnyInputEventType):0;
+    double before=work-clockState.elapsed;
     double delay=advance(&clockState,now(),idle,work,rest,detect,visible);
     if(delay==0){[self start];return;}
     double left=work-clockState.elapsed;
+    if(before>10 && left<=10){
+        NSTask *player=[NSTask new];
+        player.executableURL=[NSURL fileURLWithPath:@"/usr/bin/afplay"];
+        player.arguments=@[@"-v",@"0.12",@"/System/Library/Sounds/Tink.aiff"];
+        [player launchAndReturnError:nil];
+    }
     BOOL paused=clockState.paused;
     if(visible){
         counter.stringValue=stamp(left);
